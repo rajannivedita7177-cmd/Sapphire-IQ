@@ -1,0 +1,124 @@
+/*
+Create these calculated columns on the Patients table.
+The BP bands are descriptive categories for exploratory analysis, not diagnoses.
+Estimated pack-years = cigarettes per day * years smoked / 20.
+*/
+
+Age Group =
+VAR PatientAge = Patients[Age]
+RETURN
+    SWITCH (
+        TRUE (),
+        ISBLANK ( PatientAge ), "Not recorded",
+        PatientAge < 18, "Under 18",
+        PatientAge <= 29, "18-29",
+        PatientAge <= 44, "30-44",
+        PatientAge <= 59, "45-59",
+        "60+"
+    )
+
+Age Group Order =
+VAR PatientAge = Patients[Age]
+RETURN
+    SWITCH (
+        TRUE (),
+        ISBLANK ( PatientAge ), 99,
+        PatientAge < 18, 0,
+        PatientAge <= 29, 1,
+        PatientAge <= 44, 2,
+        PatientAge <= 59, 3,
+        4
+    )
+
+BP Risk Category =
+VAR Systolic = Patients[Systolic_BP_mmHg]
+VAR Diastolic = Patients[Diastolic_BP_mmHg]
+RETURN
+    SWITCH (
+        TRUE (),
+        ISBLANK ( Systolic ) || ISBLANK ( Diastolic ), "Not recorded",
+        Systolic >= 130 || Diastolic >= 80, "High",
+        Systolic >= 120 && Systolic < 130 && Diastolic < 80, "Elevated",
+        "Lower Range"
+    )
+
+BP Risk Order =
+SWITCH (
+    Patients[BP Risk Category],
+    "Lower Range", 1,
+    "Elevated", 2,
+    "High", 3,
+    99
+)
+
+Estimated Pack Years =
+DIVIDE (
+    Patients[Cigarettes_Per_Day] * Patients[Years_Smoking],
+    20
+)
+
+Smoking Exposure Level =
+VAR Exposure = Patients[Estimated Pack Years]
+RETURN
+    SWITCH (
+        TRUE (),
+        ISBLANK ( Exposure ), "Not recorded",
+        Exposure = 0, "No reported exposure",
+        Exposure < 10, "Low (<10 pack-years)",
+        Exposure < 20, "Moderate (10-<20)",
+        "High (20+)"
+    )
+
+Smoking Exposure Order =
+SWITCH (
+    Patients[Smoking Exposure Level],
+    "No reported exposure", 1,
+    "Low (<10 pack-years)", 2,
+    "Moderate (10-<20)", 3,
+    "High (20+)", 4,
+    99
+)
+
+/*
+Create these measures on the Patients table. Use Total Patients as the value
+for patient counts in charts, with the appropriate category on the axis/legend.
+*/
+
+Total Patients =
+DISTINCTCOUNT ( Patients[Patient_ID] )
+
+Current Smokers =
+CALCULATE (
+    [Total Patients],
+    KEEPFILTERS ( Patients[Smoking_Status] = "Current Smoker" )
+)
+
+Current Smoker Share =
+DIVIDE ( [Current Smokers], [Total Patients] )
+
+Patients with Recorded Organ =
+CALCULATE (
+    [Total Patients],
+    KEEPFILTERS ( Patients[Diagnosed_Organ] <> "No Recorded Organ Condition" )
+)
+
+Patients with Recorded Condition =
+CALCULATE (
+    [Total Patients],
+    KEEPFILTERS ( Patients[Health_Condition] <> "No Diagnosed Condition" )
+)
+
+Average Cigarettes per Day =
+AVERAGE ( Patients[Cigarettes_Per_Day] )
+
+Average Cholesterol (mg/dL) =
+AVERAGE ( Patients[Total_Cholesterol_mg_dL] )
+
+Average Systolic BP (mmHg) =
+AVERAGE ( Patients[Systolic_BP_mmHg] )
+
+Average Diastolic BP (mmHg) =
+AVERAGE ( Patients[Diastolic_BP_mmHg] )
+
+Average Estimated Pack Years =
+AVERAGE ( Patients[Estimated Pack Years] )
